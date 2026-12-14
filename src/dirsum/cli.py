@@ -7,7 +7,7 @@ import sys
 
 from . import __version__
 from .report import format_json, format_table
-from .scanner import scan
+from .scanner import find_duplicates, scan
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +33,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="BYTES",
         help="ignore files smaller than this many bytes",
     )
+    parser.add_argument(
+        "--duplicates",
+        action="store_true",
+        help="detect files with identical content and show reclaimable space",
+    )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of a table")
     parser.add_argument("--version", action="version", version=f"dirsum {__version__}")
     return parser
@@ -50,7 +55,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"dirsum: error: {exc}", file=sys.stderr)
         return 2
 
-    output = format_json(result, top=args.top) if args.json else format_table(result, top=args.top)
+    groups: list = []
+    if args.duplicates:
+        groups, dup_errors = find_duplicates(result)
+        result.errors.extend(dup_errors)
+
+    if args.json:
+        output = format_json(result, top=args.top, duplicates=groups if args.duplicates else None)
+    else:
+        output = format_table(result, top=args.top, duplicates=groups if args.duplicates else None)
     print(output)
     return 0
 

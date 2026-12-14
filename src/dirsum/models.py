@@ -33,6 +33,24 @@ class ExtensionStat:
 
 
 @dataclass
+class DuplicateGroup:
+    """Two or more files with identical content."""
+
+    digest: str
+    files: list[FileInfo]
+
+    @property
+    def size(self) -> int:
+        """Size of each individual file in the group."""
+        return self.files[0].size if self.files else 0
+
+    @property
+    def wasted_bytes(self) -> int:
+        """Bytes that could be freed by keeping only one copy."""
+        return self.size * (len(self.files) - 1)
+
+
+@dataclass
 class ScanResult:
     """Everything the scanner learned about a directory."""
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from .models import ScanResult
+from .models import DuplicateGroup, ScanResult
 
 
 def _human_size(num: int) -> str:
@@ -19,7 +19,12 @@ def _human_size(num: int) -> str:
     return f"{value:.1f} TB"  # pragma: no cover
 
 
-def format_table(result: ScanResult, *, top: int = 5) -> str:
+def format_table(
+    result: ScanResult,
+    *,
+    top: int = 5,
+    duplicates: list[DuplicateGroup] | None = None,
+) -> str:
     """Render a scan result as a plain-text report."""
     lines = [
         f"Directory : {result.root}",
@@ -48,6 +53,19 @@ def format_table(result: ScanResult, *, top: int = 5) -> str:
         for item in biggest:
             lines.append(f"  {_human_size(item.size):>10}  {item.path.relative_to(result.root)}")
 
+    if duplicates:
+        reclaimable = sum(group.wasted_bytes for group in duplicates)
+        lines += [
+            "",
+            f"Duplicate files: {len(duplicates)} groups, {_human_size(reclaimable)} reclaimable:",
+        ]
+        for group in duplicates:
+            lines.append(
+                f"  {_human_size(group.size)} x {len(group.files)}  "
+                f"sha256:{group.digest[:12]}  "
+                f"{', '.join(str(f.path.relative_to(result.root)) for f in group.files[:3])}"
+            )
+
     if result.errors:
         lines += ["", f"Warnings ({len(result.errors)}):"]
         lines += [f"  {err}" for err in result.errors[:5]]
@@ -55,7 +73,12 @@ def format_table(result: ScanResult, *, top: int = 5) -> str:
     return "\n".join(lines)
 
 
-def format_json(result: ScanResult, *, top: int = 5) -> str:
+def format_json(
+    result: ScanResult,
+    *,
+    top: int = 5,
+    duplicates: list[DuplicateGroup] | None = None,
+) -> str:
     """Render a scan result as JSON."""
     payload = {
         "root": str(result.root),
@@ -77,4 +100,15 @@ def format_json(result: ScanResult, *, top: int = 5) -> str:
         ],
         "errors": result.errors,
     }
+    if duplicates is not None:
+        payload["duplicates"] = [
+            {
+                "sha256": group.digest,
+                "size": group.size,
+                "wasted_bytes": group.wasted_bytes,
+                "files": [str(f.path.relative_to(result.root)) for f in group.files],
+            }
+            for group in duplicates
+        ]
+        payload["reclaimable_bytes"] = sum(group.wasted_bytes for group in duplicates)
     return json.dumps(payload, indent=2, ensure_ascii=False)
