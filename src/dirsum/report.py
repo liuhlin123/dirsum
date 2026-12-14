@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 
 from .models import DuplicateGroup, ScanResult
@@ -112,3 +114,38 @@ def format_json(
         ]
         payload["reclaimable_bytes"] = sum(group.wasted_bytes for group in duplicates)
     return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def format_csv(
+    result: ScanResult,
+    *,
+    duplicates: list[DuplicateGroup] | None = None,
+) -> str:
+    """Render one row per file, suitable for spreadsheets."""
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer, lineterminator="\n")
+
+    header = ["path", "extension", "size_bytes", "size_human"]
+    if duplicates is not None:
+        header += ["sha256", "duplicate_group"]
+    writer.writerow(header)
+
+    group_of: dict[str, tuple[int, str]] = {}
+    if duplicates:
+        for index, group in enumerate(duplicates, start=1):
+            for item in group.files:
+                group_of[str(item.path)] = (index, group.digest)
+
+    for item in sorted(result.files, key=lambda f: str(f.path)):
+        row = [
+            str(item.path.relative_to(result.root)),
+            item.extension,
+            item.size,
+            _human_size(item.size),
+        ]
+        if duplicates is not None:
+            info = group_of.get(str(item.path))
+            row += [info[1] if info else "", info[0] if info else ""]
+        writer.writerow(row)
+
+    return buffer.getvalue()

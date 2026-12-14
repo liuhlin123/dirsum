@@ -6,7 +6,7 @@ import argparse
 import sys
 
 from . import __version__
-from .report import format_json, format_table
+from .report import format_csv, format_json, format_table
 from .scanner import find_duplicates, scan
 
 
@@ -39,6 +39,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="detect files with identical content and show reclaimable space",
     )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of a table")
+    parser.add_argument("--csv", action="store_true", help="emit CSV with one row per file")
+    parser.add_argument(
+        "--output",
+        metavar="FILE",
+        help="write the report to FILE instead of stdout",
+    )
     parser.add_argument("--version", action="version", version=f"dirsum {__version__}")
     return parser
 
@@ -60,11 +66,20 @@ def main(argv: list[str] | None = None) -> int:
         groups, dup_errors = find_duplicates(result)
         result.errors.extend(dup_errors)
 
-    if args.json:
-        output = format_json(result, top=args.top, duplicates=groups if args.duplicates else None)
+    dup_arg = groups if args.duplicates else None
+    if args.csv:
+        output = format_csv(result, duplicates=dup_arg)
+    elif args.json:
+        output = format_json(result, top=args.top, duplicates=dup_arg)
     else:
-        output = format_table(result, top=args.top, duplicates=groups if args.duplicates else None)
-    print(output)
+        output = format_table(result, top=args.top, duplicates=dup_arg)
+
+    if args.output:
+        from pathlib import Path
+
+        Path(args.output).write_text(output, encoding="utf-8-sig")
+    else:
+        sys.stdout.write(output if output.endswith("\n") else output + "\n")
     return 0
 
 
