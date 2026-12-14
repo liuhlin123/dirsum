@@ -9,6 +9,7 @@ Built as a small, well-tested Python project — useful on its own and easy to e
 - Recursively counts files and folders
 - Groups files by extension with sizes and percentages
 - Lists the largest files
+- Detects duplicate files by content (SHA-256) and reports reclaimable space
 - Glob-style exclusion patterns (`--exclude '*.log'`)
 - Minimum size filter (`--min-size`)
 - Plain-text or JSON output (`--json`)
@@ -38,7 +39,14 @@ dirsum . --exclude '*.log' --exclude '__pycache__'
 
 # Ignore small files and emit JSON
 dirsum . --min-size 1048576 --json
+
+# Find duplicate files and show how much space you could reclaim
+dirsum ~/Downloads --duplicates
 ```
+
+Duplicate detection first groups files by size, then hashes only files of
+equal size with SHA-256, so it stays fast on large directories. Each group is
+sorted by the space it could reclaim, largest first.
 
 Example output:
 
