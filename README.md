@@ -12,7 +12,8 @@ Built as a small, well-tested Python project — useful on its own and easy to e
 - Detects duplicate files by content (SHA-256) and reports reclaimable space
 - Glob-style exclusion patterns (`--exclude '*.log'`)
 - Minimum size filter (`--min-size`)
-- Plain-text or JSON output (`--json`)
+- Plain-text, JSON (`--json`) or CSV (`--csv`) output
+- Save any report to a file with `--output FILE` (Excel-friendly UTF-8 BOM for CSV)
 - Graceful handling of unreadable paths
 
 ## Installation
@@ -42,11 +43,19 @@ dirsum . --min-size 1048576 --json
 
 # Find duplicate files and show how much space you could reclaim
 dirsum ~/Downloads --duplicates
+
+# Export every file as a CSV row, including duplicate markers
+dirsum ~/Downloads --duplicates --csv --output report.csv
 ```
 
 Duplicate detection first groups files by size, then hashes only files of
 equal size with SHA-256, so it stays fast on large directories. Each group is
 sorted by the space it could reclaim, largest first.
+
+CSV output has one row per file with `path`, `extension`, `size_bytes` and
+`size_human`. With `--duplicates` it also includes `sha256` and
+`duplicate_group` columns. Files written via `--output` use a UTF-8 BOM so
+Chinese and other non-ASCII paths display correctly in Excel.
 
 Example output:
 
