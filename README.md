@@ -17,7 +17,7 @@ Built as a small, well-tested Python project — useful on its own and easy to e
 ## Installation
 
 ```bash
-git clone https://github.com/liuhonglin/dirsum.git
+git clone https://github.com/liuhlin123/dirsum.git
 cd dirsum
 python -m pip install -e ".[dev]"
 ```
